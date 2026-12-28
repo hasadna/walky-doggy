@@ -4,6 +4,7 @@
 
 const { decodePNG } = require('../png');
 const NC = require('../nowcast');
+const { fetchWeather } = require('./fetch');
 
 const IMS_BASE = 'https://ims.gov.il';
 const HEADERS = {
@@ -17,11 +18,9 @@ const GRID_CACHE = 6;
 const IMAGE_CACHE = 16;         // ~80 min of frames for the map animation
 
 function createIms({ fetchFn = globalThis.fetch, base = IMS_BASE, now = () => Date.now() } = {}) {
-    const get = async (path, kind = 'json') => {
-        const resp = await fetchFn(base + path, { headers: HEADERS });
-        if (!resp.ok) throw new Error(`IMS ${path}: HTTP ${resp.status}`);
-        return kind === 'json' ? resp.json() : Buffer.from(await resp.arrayBuffer());
-    };
+    const get = (path, binary = false) => fetchWeather(fetchFn, base + path, {
+        source: `IMS ${path}`, headers: HEADERS, binary,
+    });
     // One in-flight request per key, results kept for `ttl`; the last good value survives failures.
     const cache = new Map();
     function cached(key, ttl, load) {
@@ -56,7 +55,7 @@ function createIms({ fetchFn = globalThis.fetch, base = IMS_BASE, now = () => Da
     const images = new Map();
     function radarImage(url) {
         if (images.has(url)) return images.get(url);
-        const p = get(url, 'buffer');
+        const p = get(url, true);
         p.catch(() => images.delete(url));
         images.set(url, p);
         if (images.size > IMAGE_CACHE) images.delete(images.keys().next().value);

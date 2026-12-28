@@ -19,19 +19,12 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');
-const { createService, BadRequest } = require('./service');
+const { createService } = require('./service');
+const { api, reply, methodNotAllowed, notFound, PAGE_PARAMS } = require('./api');
 const { tlsSource, isIPv4 } = require('./tls');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
-const SECURITY_HEADERS = {
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',   // OSM tiles require a Referer
-    'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
-};
-// Query keys the page uses; the QR link carries only these
-const PAGE_PARAMS = ['city', 'loc', 'lat', 'lon', 'dur', 'hrs', 'max'];
 // Third-party browser files served from node_modules
 const LEAFLET = path.dirname(require.resolve('leaflet/dist/leaflet.js'));
 const VENDOR = {
@@ -39,58 +32,30 @@ const VENDOR = {
     '/vendor/leaflet.css': path.join(LEAFLET, 'leaflet.css'),
 };
 
-function createApp({ service, publicInfo, log = console }) {
-    const send = (res, status, body, type, extra = {}) => {
-        res.writeHead(status, { 'Content-Type': type, ...SECURITY_HEADERS, ...extra });
+function createApp({ service, publicInfo = () => ({ phoneUrl: null }), log = console }) {
+    function send(res, { status, headers, body }) {
+        res.writeHead(status, headers);
         res.end(body);
-    };
-    const json = (res, status, obj, cache = 'no-store') => send(res, status, JSON.stringify(obj), 'application/json; charset=utf-8', { 'Cache-Control': cache });
-
-    async function api(route, params, res) {
-        try {
-            if (route === '/api/window') return json(res, 200, await service.window(params));
-            if (route === '/api/cities') return json(res, 200, await service.cities(), 'public, max-age=3600');
-            if (route === '/api/info') return json(res, 200, { phoneUrl: publicInfo().phoneUrl });
-            if (route === '/api/radar') return json(res, 200, await service.radarFrames(), 'public, max-age=60');
-            const frame = /^\/api\/radar\/(\d{13})\.png$/.exec(route);
-            if (frame) return send(res, 200, await service.radarImage(frame[1]), 'image/png', { 'Cache-Control': 'public, max-age=86400, immutable' });
-            if (route === '/api/qr.svg') {
-                const base = publicInfo().phoneUrl;
-                if (!base) return json(res, 404, { error: 'no phone URL (HOST_IP not set)' });
-                const q = new URLSearchParams();
-                for (const k of PAGE_PARAMS) if (params.has(k)) q.set(k, params.get(k).slice(0, 32));
-                const url = base + '/' + (q.size ? '?' + q : '');
-                const svg = await QRCode.toString(url, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
-                return send(res, 200, svg, 'image/svg+xml', { 'Cache-Control': 'no-store' });
-            }
-            return json(res, 404, { error: 'not found' });
-        } catch (e) {
-            if (e instanceof BadRequest) return json(res, 400, { error: e.message });
-            log.error(`${route}: ${e.stack || e}`);
-            return json(res, 503, { error: 'weather data unavailable, try again soon' });
-        }
     }
 
     function serveStatic(pathname, res, head) {
-        if (VENDOR[pathname]) {
-            return fs.readFile(VENDOR[pathname], (err, data) => err ? send(res, 404, 'Not found', 'text/plain')
-                : send(res, 200, head ? '' : data, TYPES[path.extname(pathname)], { 'Cache-Control': 'public, max-age=86400' }));
-        }
-        let rel = pathname === '/' ? 'index.html' : pathname.slice(1);
-        if (!/^[a-zA-Z0-9_-]+(\.[a-z0-9]+)+$/.test(rel)) return send(res, 404, 'Not found', 'text/plain');
-        const file = path.join(PUBLIC_DIR, rel);
+        const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
+        const vendor = VENDOR[pathname];
+        if (!vendor && !/^[a-zA-Z0-9_-]+(\.[a-z0-9]+)+$/.test(rel)) return send(res, notFound());
+        const file = vendor || path.join(PUBLIC_DIR, rel);
         fs.readFile(file, (err, data) => {
-            if (err) return send(res, 404, 'Not found', 'text/plain');
+            if (err) return send(res, notFound());
             const type = TYPES[path.extname(file)] || 'application/octet-stream';
-            send(res, 200, head ? '' : data, type, { 'Cache-Control': rel === 'index.html' ? 'no-cache' : 'public, max-age=300' });
+            const cache = vendor ? 'public, max-age=86400' : rel === 'index.html' ? 'no-cache' : 'public, max-age=300';
+            send(res, reply(200, head ? '' : data, type, { 'Cache-Control': cache }));
         });
     }
 
-    return (req, res) => {
-        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain', { Allow: 'GET, HEAD' });
+    return async (req, res) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, methodNotAllowed());
         let url;
-        try { url = new URL(req.url, 'http://x'); } catch (e) { return send(res, 400, 'Bad request', 'text/plain'); }
-        if (url.pathname.startsWith('/api/')) return api(url.pathname, url.searchParams, res);
+        try { url = new URL(req.url, 'http://x'); } catch (e) { return send(res, reply(400, 'Bad request', 'text/plain')); }
+        if (url.pathname.startsWith('/api/')) return send(res, await api(url, { service, phoneUrl: publicInfo().phoneUrl, log }));
         return serveStatic(url.pathname, res, req.method === 'HEAD');
     };
 }
@@ -110,7 +75,7 @@ async function main() {
     const port = Number(env.PORT || 8080), httpsPort = Number(env.HTTPS_PORT || 8443);
     const hostIp = isIPv4(env.HOST_IP) ? env.HOST_IP : null;
     const log = console;
-    const service = createService({ fetchFn: (url, init = {}) => fetch(url, { signal: AbortSignal.timeout(15000), ...init }), log });
+    const service = createService({ log });
 
     let tlsHost = null;
     const publicInfo = () => {

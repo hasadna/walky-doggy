@@ -327,7 +327,7 @@
             $('radar').hidden = false;
             map = L.map('map', { scrollWheelZoom: false, zoomSnap: 0.5, attributionControl: true }).setView([31.5, 34.95], 7);
             map.attributionControl.setPrefix(false);
-            // OpenStreetMap tiles (usage policy: attribution + a Referer, see Referrer-Policy in server.js)
+            // OpenStreetMap tiles (usage policy: attribution + a Referer, see Referrer-Policy in api.js)
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 13, minZoom: 6, referrerPolicy: 'strict-origin-when-cross-origin',
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · מכ״ם &copy; IMS',

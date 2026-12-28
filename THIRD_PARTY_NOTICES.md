@@ -40,7 +40,8 @@ https://github.com/soldair/node-qrcode — MIT License, used as a dependency (in
 ## Leaflet (npm)
 
 https://leafletjs.com — BSD 2-Clause License, Copyright (c) 2010-2023 Volodymyr Agafonkin, (c) 2010-2011 CloudMade.
-Served to the browser from `node_modules/leaflet/dist`.
+Node serves the browser files from `node_modules/leaflet/dist`. The Worker build copies them to
+`/vendor/` along with the license at `/vendor/leaflet.LICENSE.txt`.
 
 ## Map data
 

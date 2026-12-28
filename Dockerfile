@@ -13,7 +13,8 @@ COPY src ./src
 COPY public ./public
 COPY tools ./tools
 
-RUN mkdir -p /data && chown node:node /data
+# COPY preserves restrictive checkout permissions. Keep the source owned by root.
+RUN chmod -R a+rX package.json src public tools && mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
 EXPOSE 8080 8443

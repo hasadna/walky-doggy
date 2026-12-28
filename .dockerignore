@@ -1,5 +1,9 @@
 node_modules
 data
+dist
+.wrangler
+.dev.vars*
+.env*
 test
 .git
 *.md

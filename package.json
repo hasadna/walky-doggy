@@ -6,7 +6,9 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/"
+    "dev:worker": "wrangler dev",
+    "deploy:worker": "wrangler deploy",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=22"
@@ -15,5 +17,8 @@
   "dependencies": {
     "leaflet": "1.9.4",
     "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
   }
 }

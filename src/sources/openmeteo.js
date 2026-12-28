@@ -6,6 +6,7 @@
 // Note: Open-Meteo precipitation values are sums over the PRECEDING interval: the 15-min value
 // stamped t covers [t − 15 min, t), and the hourly probability stamped t covers [t − 1 h, t).
 
+const { fetchWeather } = require('./fetch');
 const API = 'https://api.open-meteo.com/v1/forecast';
 const TTL = 10 * 60 * 1000;
 
@@ -16,9 +17,7 @@ function createOpenMeteo({ fetchFn = globalThis.fetch, now = () => Date.now() } 
         const url = `${API}?latitude=${lat}&longitude=${lon}`
             + '&minutely_15=precipitation&hourly=precipitation_probability'
             + '&past_minutely_15=2&forecast_minutely_15=104&past_hours=1&forecast_hours=26&timeformat=unixtime';
-        const resp = await fetchFn(url);
-        if (!resp.ok) throw new Error(`Open-Meteo: HTTP ${resp.status}`);
-        return parseOpenMeteo(await resp.json());
+        return parseOpenMeteo(await fetchWeather(fetchFn, url, { source: 'Open-Meteo' }));
     }
 
     // → { q15: [{ start, end, mm }], hourly: [{ start, end, p }] }
