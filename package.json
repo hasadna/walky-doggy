@@ -1,0 +1,19 @@
+{
+  "name": "walky-doggy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "When will it stop raining long enough to walk the dog? A rain-window finder for Israel (Hebrew UI).",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "leaflet": "1.9.4",
+    "qrcode": "1.5.4"
+  }
+}

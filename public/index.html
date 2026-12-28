@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>וואקי דוגי — מתי יהיה יבש?</title>
+    <meta name="description" content="מתי אפשר לצאת עם הכלב בלי להירטב? חלון ללא גשם לפי מכ״ם ותחזית, לכל מקום בישראל.">
+    <meta name="theme-color" content="#2f6f5e">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="vendor/leaflet.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+    <header class="top">
+        <h1><span class="logo" aria-hidden="true">🐕</span> וואקי דוגי</h1>
+        <p class="tagline">מתי אפשר לצאת בלי להירטב?</p>
+    </header>
+
+    <form id="form" class="card" novalidate>
+        <fieldset class="field">
+            <legend>איפה?</legend>
+            <div id="loc-seg" class="seg" role="radiogroup">
+                <label><input type="radio" name="loc" value="gps" checked> <span id="gps-label">📍 המיקום שלי</span></label>
+                <label><input type="radio" name="loc" value="city"> <span>🏙️ בחירת עיר</span></label>
+            </div>
+            <select id="city" name="city" aria-label="עיר" hidden>
+                <option value="">טוען רשימת ערים…</option>
+            </select>
+            <p id="gps-note" class="note" hidden></p>
+            <details id="perm-help" class="perm-help" hidden>
+                <summary>🔒 הגישה למיקום חסומה. איך מאשרים?</summary>
+                <div id="perm-steps"></div>
+            </details>
+        </fieldset>
+
+        <div class="row">
+            <label class="field">
+                <span class="label">כמה זמן בלי גשם?</span>
+                <select id="dur" name="dur">
+                    <option value="15">רבע שעה</option>
+                    <option value="30" selected>חצי שעה</option>
+                    <option value="45">45 דקות</option>
+                    <option value="60">שעה</option>
+                    <option value="90">שעה וחצי</option>
+                    <option value="120">שעתיים</option>
+                </select>
+            </label>
+            <label class="field">
+                <span class="label">בתוך כמה זמן?</span>
+                <select id="hrs" name="hrs">
+                    <option value="1">שעה</option>
+                    <option value="2">שעתיים</option>
+                    <option value="3">3 שעות</option>
+                    <option value="4">4 שעות</option>
+                    <option value="6" selected>6 שעות</option>
+                    <option value="8">8 שעות</option>
+                    <option value="12">12 שעות</option>
+                    <option value="24">24 שעות</option>
+                </select>
+            </label>
+        </div>
+
+        <details class="advanced">
+            <summary>הגדרות מתקדמות</summary>
+            <label class="field">
+                <span class="label">"יבש" = סיכוי לגשם של עד</span>
+                <select id="max" name="max">
+                    <option value="0">0% (מחמיר)</option>
+                    <option value="5">5%</option>
+                    <option value="10" selected>10%</option>
+                    <option value="20">20%</option>
+                    <option value="30">30%</option>
+                </select>
+            </label>
+        </details>
+
+        <button id="go" type="submit" class="go">מצא עכשיו</button>
+    </form>
+
+    <section id="result" class="card result" aria-live="polite" hidden>
+        <h2 id="headline" class="headline"></h2>
+        <p id="sub" class="sub"></p>
+        <div id="timeline" class="timeline" aria-hidden="true">
+            <div id="bars" class="bars"></div>
+            <div id="win-line" class="win-line"></div>
+            <div id="ticks" class="ticks"></div>
+        </div>
+        <ul class="legend" aria-hidden="true">
+            <li><i class="sw dry"></i> יבש</li>
+            <li><i class="sw wet"></i> סיכוי לגשם</li>
+            <li id="legend-win"><i class="sw win"></i> החלון שנמצא</li>
+        </ul>
+        <p class="disclaimer">תחזית, לא הבטחה. מומלץ להציץ מהחלון לפני שיוצאים 🙂</p>
+    </section>
+
+    <section id="radar" class="card radar" hidden>
+        <div class="radar-head">
+            <h2>🌧️ מכ״ם גשם</h2>
+            <span id="radar-time" class="radar-time"></span>
+            <button id="radar-play" type="button" class="radar-btn" aria-label="הפעלת הנפשה">▶</button>
+        </div>
+        <div id="map" class="map" dir="ltr" role="img" aria-label="מפת מכ״ם הגשם של השירות המטאורולוגי"></div>
+        <p class="note">השעה האחרונה, מהמכ״ם של השירות המטאורולוגי. התמונה מתעדכנת כל 5 דקות.</p>
+    </section>
+
+    <div class="actions">
+        <button id="pin" type="button" class="link-btn" hidden>📌 שמירת המיקום הזה בקישור (למשל "הבית")</button>
+        <button id="copy" type="button" class="link-btn">🔗 העתקת קישור להגדרות האלה</button>
+        <button id="phone" type="button" class="link-btn" hidden>📱 פתיחה בטלפון</button>
+    </div>
+
+    <dialog id="qr-dialog" class="qr-dialog">
+        <p>סרקו עם מצלמת הטלפון (באותה רשת Wi-Fi):</p>
+        <img id="qr-img" alt="קוד QR לפתיחת העמוד בטלפון" width="240" height="240">
+        <p id="qr-url" class="qr-url" dir="ltr"></p>
+        <form method="dialog"><button class="go">סגירה</button></form>
+    </dialog>
+
+    <footer class="foot">
+        <p>💬 שליחת משוב: <a href="mailto:info@hasadna.org.il?subject=הערה%20על%20וואקי%20דוגי" dir="ltr">info@hasadna.org.il</a></p>
+        <p>נתונים: <a href="https://ims.gov.il" rel="noopener">השירות המטאורולוגי</a> (מכ״ם ותחזית) ו־<a href="https://open-meteo.com" rel="noopener">Open-Meteo</a>
+            (ברישיון <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener">CC BY 4.0</a>). הנתונים עובדו ושולבו כאן.
+            אלגוריתם המכ״ם מבוסס על <a href="https://github.com/Amir-Yu/israeliWeather2day" rel="noopener">israeliWeather2day</a>.</p>
+        <p>השירות המטאורולוגי אינו נושא באחריות כלשהי למידע, לרבות השימוש בו, ואינו צד לפרסומו.</p>
+    </footer>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
