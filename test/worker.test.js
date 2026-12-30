@@ -51,7 +51,7 @@ test('Workers Static Assets serves the Hebrew page and local Leaflet with the sa
     assert.match(await home.text(), /dir="rtl"/);
     for (const [key, value] of Object.entries(SECURITY_HEADERS)) assert.equal(home.headers.get(key), value);
     assert.equal(home.headers.get('cache-control'), 'no-cache');
-    for (const file of ['/app.js', '/style.css', '/icon.svg', '/vendor/leaflet.js', '/vendor/leaflet.css']) {
+    for (const file of ['/app.js', '/style.css', '/icon.svg', '/hasadna-logo.png', '/vendor/leaflet.js', '/vendor/leaflet.css']) {
         const r = await server.fetch(file);
         assert.equal(r.status, 200, file);
         assert.match(r.headers.get('cache-control'), /public/);

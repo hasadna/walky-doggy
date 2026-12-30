@@ -7,7 +7,7 @@ const { SECURITY_HEADERS } = require('../src/api');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'dist', 'worker-assets');
 const leaflet = path.dirname(require.resolve('leaflet/dist/leaflet.js'));
-const files = ['app.js', 'style.css', 'icon.svg'];
+const files = ['app.js', 'style.css', 'icon.svg', 'hasadna-logo.png'];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
